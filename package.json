@@ -1,0 +1,505 @@
+import { useState, useEffect } from "react";
+
+// ── PALETTE ──────────────────────────────────────────────
+const C = {
+  bg: "#0d1117", surface: "#161b22", border: "#21262d",
+  accent: "#e94560", green: "#3fb950", orange: "#f0883e",
+  blue: "#58a6ff", muted: "#8b949e", text: "#e6edf3", purple: "#bc8cff",
+};
+
+const PHASES = [
+  { id:1, name:"BASE",       weeks:"1–8",   period:"Jun–Jul 2026",  color:"#3fb950", desc:"Aeróbico suave · Técnica natación · Reintroducir running · Fuerza" },
+  { id:2, name:"VOLUMEN",    weeks:"9–16",  period:"Jul–Sep 2026",  color:"#58a6ff", desc:"Subir distancias · Ladrillos bici+trote · Consolidar natación" },
+  { id:3, name:"INTENSIDAD", weeks:"17–24", period:"Sep–Nov 2026",  color:"#f0883e", desc:"Ritmo específico · Simulacros · Inicio taper" },
+  { id:4, name:"TAPER",      weeks:"25–27", period:"Nov 2026",      color:"#e94560", desc:"Reducir volumen · Llegar fresco · ¡A disfrutarlo!" },
+];
+
+function getPhase(w){ return w<=8?PHASES[0]:w<=16?PHASES[1]:w<=24?PHASES[2]:PHASES[3]; }
+
+const TYPE_COLORS = {
+  natacion:"#58a6ff", bici:"#f0883e", trote:"#3fb950",
+  fuerza:"#bc8cff", escalada:"#a371f7", descanso:"#8b949e", carrera:"#e94560",
+};
+const DAY_NAMES = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
+const DESCARGA_WEEKS = [3,7,11,14,19,22];
+
+// ── PLAN DIARIO ───────────────────────────────────────────
+function getDailyPlan(week, day) {
+  const isDescarga = DESCARGA_WEEKS.includes(week);
+  const bici = week<=8?"MTB":week<=22?"Ruta":"Ruta/TT";
+
+  const swimLunes = week===1?"Solo técnica: 6×50m crol. Foco en respiración bilateral. No importa la velocidad."
+    :week===2?"Técnica: 4×100m. Respirar cada 3 brazadas. Practicar giro de cabeza sin levantar."
+    :week===3?"6×100m con 30s descanso. 2 series técnica de brazada, 4 de nado continuo."
+    :week===4?"2×400m suave. Primera distancia seguida. Respirar cada 3 brazadas."
+    :week===5?"3×400m con 45s descanso. Foco: patada de piernas eficiente."
+    :week===6?"4×400m con 30s. Entrada de mano al agua sin cruzar línea central."
+    :week===7?"2×600m suave. Semana descarga, bajar intensidad."
+    :week===8?"3×500m. Combinar técnica de brazada + respiración + patada."
+    :week<=10?"3×600m con 30s. Incorporar virajes en pared."
+    :week<=12?"4×500m. Mantener técnica en el cansancio."
+    :week<=14?"4×600m con 20s. Aumentar cadencia de brazada en últimos 100m."
+    :week<=16?"5×500m. Simular ritmo de carrera en últimas 2 series."
+    :week<=18?"3×700m con 20s. Ritmo sostenido, técnica bajo fatiga."
+    :week<=20?"2×950m. Distancia de competencia dividida."
+    :week<=22?"1×1900m continuo. Simular etapa de nado del 70.3."
+    :week<=24?"1×1500m técnica + ritmo. Reducir volumen."
+    :week===25?"1×1000m suave. Técnica y sensaciones."
+    :"30 min técnica muy suave.";
+
+  const swimJueves = week===1?"Nado libre 15 min + 6×25m solo patada con tabla."
+    :week===2?"8×50m alternando 1 largo técnica / 1 largo ritmo cómodo."
+    :week===3?"3×200m con 45s. Foco en posición horizontal del cuerpo."
+    :week===4?"4×200m con 30s. Coordinar respiración y brazada."
+    :week===5?"2×500m suave. Resistencia aeróbica en el agua."
+    :week===6?"3×400m con 30s. Eficiencia: menos brazadas por largo."
+    :week===7?"2×300m muy suave. Semana descarga."
+    :week===8?"2×600m. Probar ritmo de competencia en últimos 100m."
+    :week<=10?"3×500m con 30s. Incorporar cambios de ritmo."
+    :week<=12?"4×400m. Alternar técnica y ritmo."
+    :week<=14?"3×600m. Mantener forma en tramo final de cada serie."
+    :week<=16?"4×500m. Ritmo de carrera en series pares."
+    :week<=18?"2×800m con 30s. Resistencia + técnica."
+    :week<=20?"3×600m. Simular inicio de nado en grupo."
+    :week<=22?"1×1200m + 2×350m ritmo."
+    :week<=24?"1×1000m técnica. Taper."
+    :week===25?"800m muy suave."
+    :"20 min técnica.";
+
+  const runMieDetail = week<=2?null
+    :week===3?"Primer trote del plan. Trotadora, 1% inclinación. 20 min muy suave (ritmo conversacional). Si hay molestia en rodilla, parar sin culpa."
+    :week===4?"Trotadora 25 min suave. Foco en pisada, no en distancia."
+    :week===5?"Trotadora 30 min o exterior suave. ~4.5 km. Rodilla: escuchar 24h después."
+    :week===6?"Trote 35 min, ~5 km. Mezclar trotadora y exterior."
+    :week===7?"Trote suave 25 min. Semana descarga."
+    :week===8?"Trote 40 min, ~6 km. Primer trote largo de base."
+    :week<=10?"Trote 45 min, ~7 km. 2×5 min a ritmo algo más vivo al medio."
+    :week<=12?"Trote 50 min, ~8 km. Terreno variado."
+    :week<=14?"Trote 55 min, ~9 km. Foco en cadencia alta y pisada media."
+    :week<=16?"Trote 60 min, ~10 km. Último km a ritmo objetivo de carrera."
+    :week<=18?"Trote 65 min, ~11 km. Series: 3×8 min a ritmo 70.3 con 2 min suave."
+    :week<=20?"Trote 70 min, ~12 km. Ritmo sostenido sin paradas."
+    :week<=22?"Trote 60 min. Semana descarga."
+    :week<=24?"Trote 50 min. Taper iniciando."
+    :week===25?"Trote 35 min muy suave."
+    :"Trote 20 min solo sensaciones.";
+
+  const runDom = week<=2
+    ?{km:0,min:0,detail:"Sin correr esta semana. Descanso activo o caminata. El cuerpo se readapta."}
+    :week===3?{km:3,min:22,detail:"3 km en trotadora. Primera salida de running del plan. Ritmo conversacional absoluto."}
+    :week===4?{km:4,min:28,detail:"4 km suave. Exterior si el tiempo lo permite, sino trotadora."}
+    :week===5?{km:5,min:33,detail:"5 km suave. Cadencia >170 pasos/min."}
+    :week===6?{km:6,min:38,detail:"6 km suave. Primera vez llegando a esta distancia."}
+    :week===7?{km:5,min:33,detail:"5 km. Semana descarga, no subir distancia."}
+    :week===8?{km:7,min:44,detail:"7 km suave. Evaluar respuesta del cuerpo."}
+    :week===9?{km:8,min:50,detail:"8 km suave. Primer fondo fase volumen."}
+    :week===10?{km:9,min:55,detail:"9 km. Último km algo más vivo."}
+    :week===11?{km:8,min:50,detail:"8 km. Semana descarga."}
+    :week===12?{km:11,min:66,detail:"11 km. Primer doble dígito del plan."}
+    :week===13?{km:13,min:78,detail:"13 km. Llevar agua e hidratarse en marcha."}
+    :week===14?{km:12,min:72,detail:"12 km. Semana descarga."}
+    :week===15?{km:14,min:84,detail:"14 km. Últimos 2 km a ritmo objetivo de carrera."}
+    :week===16?{km:15,min:90,detail:"15 km. Primer fondo cercano a la mitad del 21k."}
+    :week===17?{km:15,min:90,detail:"15 km con series: 10 km suave + 3×1.5 km ritmo 70.3 + 1.5 km calma."}
+    :week===18?{km:16,min:94,detail:"16 km. Ladrillo: hacer después de bici. Simular piernas cansadas."}
+    :week===19?{km:14,min:84,detail:"14 km. Semana descarga."}
+    :week===20?{km:17,min:100,detail:"17 km. Últimos 5 km a ritmo objetivo 70.3."}
+    :week===21?{km:18,min:106,detail:"18 km. El fondo más largo del plan. Practicar hidratación y geles."}
+    :week===22?{km:15,min:90,detail:"15 km. Semana descarga."}
+    :week===23?{km:13,min:78,detail:"13 km. Inicio taper. Bajar volumen, mantener algo de ritmo."}
+    :week===24?{km:11,min:66,detail:"11 km suave. Taper consolidando."}
+    :week===25?{km:8,min:48,detail:"8 km muy suave. Taper final."}
+    :week===26?{km:5,min:30,detail:"5 km suave semana de carrera. Solo activación."}
+    :{km:0,min:0,detail:"¡DÍA DE CARRERA! 🏆"};
+
+  const bikeKm = week<=2?45:week===3?50:week===4?55:week===5?60:week===6?65
+    :week===7?50:week===8?70:week===9?80:week===10?85:week===11?75
+    :week===12?90:week===13?95:week===14?85:week===15?100:week===16?95
+    :week===17?90:week===18?85:week===19?80:week===20?90:week===21?88
+    :week===22?80:week===23?70:week===24?60:week===25?45:week===26?30:0;
+
+  const bikeDetail = week<=8
+    ?`${bikeKm} km en MTB a ritmo aeróbico suave. Gel o plátano cada 45 min a partir de 60 min. Electrolitos.${isDescarga?" ⬇ Reducir 30%.":""}`
+    :week<=16
+    ?`${bikeKm} km en ${bici}. 2 bloques de 15 min a ritmo algo elevado (zona 3). Nutrición cada 45 min.${isDescarga?" ⬇ Reducir 30%.":""}`
+    :week<=22
+    ?`${bikeKm} km en ${bici}. Series: 3×10 min a intensidad de competencia. Gel cada 45 min.${isDescarga?" ⬇ Reducir 30%.":""}`
+    :`${bikeKm} km suave en ${bici}. Taper: ritmo aeróbico, sin forzar.`;
+
+  // LUNES
+  if(day===0) return { sessions:[
+    {time:"13:00",type:"escalada",icon:"🧗",label:"Escalada – Boulder",
+      detail:`8-10 rutas nivel intermedio/avanzado. Elongación antes y después. Fuerza funcional, agarre y core.${isDescarga?" ⬇ Semana descarga: escalar al 70%.":""}`,duration:"75-90 min"},
+    {time:"20:00",type:"natacion",icon:"🏊",label:"Natación con profesor – Piscina Olímpica",
+      detail:`${swimLunes}\nLlegar 10 min antes para calentar. Escuchar al profesor sobre posición y respiración.`,duration:"60 min"},
+  ]};
+
+  // MARTES
+  if(day===1) return { sessions:[
+    {time:"AM ~08:00",type:"bici",icon:"🚴",label:`Bici al trabajo – ${bici} (5.5 km)`,
+      detail:"Salida aeróbica suave. Cadencia cómoda, sin forzar. Activar el cuerpo antes de la jornada.",duration:"~20 min"},
+    {time:"PM ~18:00",type:"bici",icon:"🚴",label:`Bici vuelta a casa – ${bici} (5.5 km)`,
+      detail:"Vuelta suave. No forzar ritmo. El volumen acumulado importa más que ir rápido.",duration:"~20 min"},
+  ]};
+
+  // MIÉRCOLES
+  if(day===2){
+    const runSession = runMieDetail?{
+      time:"PM 18:30",type:"trote",icon:"🏃",
+      label:week<=2?"—":week<=4?"Primer trote – Trotadora (introducción)":week<=8?`Trote suave`:`Trote técnico`,
+      detail:runMieDetail,
+      duration:week===3?"20 min":week===4?"25 min":week===5?"30 min":week===6?"35 min":week===7?"25 min":"40-70 min"
+    }:{time:"PM",type:"descanso",icon:"🧘",label:"Sin trote – Semanas 1 y 2",
+      detail:"Las primeras 2 semanas no corremos. El cuerpo necesita readaptarse al impacto del running tras 3 meses de pausa. Puedes caminar o hacer movilidad.",duration:"—"};
+    return { sessions:[
+      {time:"07:45",type:"fuerza",icon:"💪",label:"Gimnasio – Rutina estructural",
+        detail:`Calentamiento 5 min: movilidad cadera + tobillo + activación glúteo.\n\n1. Split Squat 3×8/pierna – prioridad estabilidad\n2. Peso Muerto Rumano 3×10 – énfasis isquiotibiales\n3. Step-Ups 3×10/pierna – banco medio controlado\n4. Puente Glúteo Unilateral 3×12/lado\n5. Plancha frontal 3×45 seg\n6. Plancha lateral 3×30 seg/lado\n\nVuelta calma: elongación 5 min.${isDescarga?" ⬇ Reducir cargas 20%.":""}`,duration:"50 min"},
+      runSession,
+    ]};
+  }
+
+  // JUEVES
+  if(day===3){
+    const sessions=[
+      {time:"AM 07:00",type:"bici",icon:"🚴",label:`Bici al Spa El Alba – ${bici}`,
+        detail:"Cardio suave. Frecuencia cardíaca baja (zona 1-2). Activar piernas antes de la natación.",duration:"~30 min"},
+      {time:"AM 09:00",type:"natacion",icon:"🏊",label:"Natación – Piscina (sesión autónoma)",
+        detail:`${swimJueves}\nSi el profesor puede acompañar, aprovechar corrección técnica.`,duration:"50-60 min"},
+      {time:"13:00",type:"escalada",icon:"🧗",label:"Escalada suave – Boulder",
+        detail:`Menor intensidad que el lunes. Foco en técnica y movilidad. No llegar al fallo. Es el cuarto bloque del día: la sesión más liviana.${isDescarga?" ⬇ Semana descarga: solo técnica.":""}`,duration:"45 min"},
+      {time:"PM 18:00",type:"bici",icon:"🚴",label:`Bici vuelta a casa – ${bici}`,
+        detail:"Vuelta aeróbica moderada. Cuarto bloque del día: mantener ritmo conversacional.",duration:"~30 min"},
+    ];
+    if(week>=9){
+      sessions.push({
+        time:"PM 18:45",type:"trote",icon:"🏃",
+        label:`Mini ladrillo post-bici – ${week<=12?3:week<=16?4:5} km`,
+        detail:"Correr inmediatamente al bajar de la bici. Piernas pesadas = exactamente lo que hay que entrenar. Simula la transición T2 del 70.3.",
+        duration:`${week<=12?18:week<=16?24:30} min`,
+      });
+    }
+    return {sessions};
+  }
+
+  // VIERNES
+  if(day===4) return { sessions:[
+    {time:"Todo el día",type:"descanso",icon:"🧘",label:"Descanso activo – Recuperación pre-fondo",
+      detail:"Prioridad: llegar bien al fondo del sábado.\n\n✓ 15-20 min de movilidad o caminata suave\n✓ Hidratación extra durante el día\n✓ Cena con carbohidratos (arroz / pasta / camote) para cargar glucógeno\n✗ No hacer nada que genere fatiga muscular",
+      duration:"Movilidad 15-20 min"},
+  ]};
+
+  // SÁBADO
+  if(day===5){
+    if(week===27) return {sessions:[{time:"Todo el día",type:"carrera",icon:"🏆",
+      label:"🏆 IRONMAN 70.3 VALDIVIA",
+      detail:"¡El gran día! Nado 1.9 km → Bici 90 km → Trote 21 km.\n\nDisfrutar cada kilómetro. 27 semanas de trabajo te trajeron aquí.",
+      duration:"~5-7 hrs"}]};
+    const s=[{time:"07:00",type:"bici",icon:"🚴",
+      label:`Fondo largo bici – ${bikeKm} km (${bici})`,
+      detail:bikeDetail,
+      duration:`~${Math.round(bikeKm*(bici==="MTB"?2.6:2.3))} min`}];
+    if(week>=12&&!isDescarga){
+      s.push({time:"Post-bici (sin descanso)",type:"trote",icon:"🏃",
+        label:`Ladrillo: trote post-bici – ${week<=14?6:week<=18?8:10} km`,
+        detail:"Correr inmediatamente al bajar de la bici. Piernas pesadas: es normal y es lo que hay que entrenar. Ritmo aeróbico, sin forzar.",
+        duration:`~${week<=14?36:week<=18?48:60} min`});
+    }
+    return {sessions:s};
+  }
+
+  // DOMINGO
+  if(day===6){
+    if(week===27) return {sessions:[{time:"",type:"descanso",icon:"🎉",
+      label:"¡Post-carrera! Celebrar con la familia",
+      detail:"Descanso total. Lo lograste.",duration:""}]};
+    return {sessions:[
+      {time:"07:00",type:"trote",icon:"🏃",
+        label:week<=2?"Descanso activo – Sin correr":`Fondo running – ${runDom.km} km`,
+        detail:runDom.detail+(isDescarga&&week>2?" ⬇ Semana descarga: reducir 20-30%.":""),
+        duration:week<=2?"—":`~${runDom.min} min`},
+      {time:"Resto",type:"descanso",icon:"👨‍👩‍👧",label:"Descanso activo / familia",
+        detail:"Recuperación y equilibrio familiar. El descanso es parte esencial del entrenamiento.",duration:""},
+    ]};
+  }
+  return {sessions:[]};
+}
+
+// ── STORAGE (localStorage) ────────────────────────────────
+const STORAGE_KEY = "ironman703-v1";
+function loadData(){ try{ const d=localStorage.getItem(STORAGE_KEY); return d?JSON.parse(d):{};} catch(e){return{};} }
+function saveData(data){ try{ localStorage.setItem(STORAGE_KEY,JSON.stringify(data));} catch(e){} }
+function sk(w,d){ return `w${w}d${d}`; }
+
+// ── SESSION CARD ──────────────────────────────────────────
+function SessionCard({session,done,onToggle,note,onNote}){
+  const [editing,setEditing]=useState(false);
+  const [draft,setDraft]=useState(note||"");
+  const col=TYPE_COLORS[session.type]||C.muted;
+  return(
+    <div style={{background:done?`${col}18`:C.surface,border:`1px solid ${done?col:C.border}`,
+      borderRadius:10,padding:"12px 14px",marginBottom:8,transition:"all .2s"}}>
+      <div style={{display:"flex",alignItems:"flex-start",gap:10}}>
+        <button onClick={onToggle} style={{width:24,height:24,borderRadius:6,
+          border:`2px solid ${col}`,background:done?col:"transparent",cursor:"pointer",
+          color:"#fff",fontSize:13,flexShrink:0,marginTop:2,
+          display:"flex",alignItems:"center",justifyContent:"center"}}>
+          {done?"✓":""}
+        </button>
+        <div style={{flex:1}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+            <span style={{fontSize:16}}>{session.icon}</span>
+            <span style={{fontWeight:700,fontSize:13,color:C.text,
+              textDecoration:done?"line-through":"none"}}>{session.label}</span>
+            {session.time&&<span style={{fontSize:10,color:col,background:`${col}22`,
+              borderRadius:4,padding:"1px 7px",fontWeight:600}}>{session.time}</span>}
+            {session.duration&&session.duration!=="—"&&
+              <span style={{fontSize:10,color:C.muted}}>⏱ {session.duration}</span>}
+          </div>
+          <div style={{fontSize:11.5,color:C.muted,marginTop:5,lineHeight:1.6,whiteSpace:"pre-line"}}>
+            {session.detail}
+          </div>
+          {editing?(
+            <div style={{marginTop:8}}>
+              <textarea value={draft} onChange={e=>setDraft(e.target.value)}
+                placeholder="¿Qué hiciste? ¿Cómo te sentiste? ¿Alguna molestia?"
+                style={{width:"100%",background:C.bg,border:`1px solid ${C.border}`,
+                  borderRadius:6,color:C.text,fontSize:12,padding:"8px 10px",
+                  resize:"vertical",minHeight:60,fontFamily:"inherit",boxSizing:"border-box"}}/>
+              <div style={{display:"flex",gap:6,marginTop:4}}>
+                <button onClick={()=>{onNote(draft);setEditing(false);}} style={{
+                  background:col,color:"#fff",border:"none",borderRadius:5,
+                  padding:"4px 14px",cursor:"pointer",fontSize:12,fontWeight:700}}>Guardar</button>
+                <button onClick={()=>{setDraft(note||"");setEditing(false);}} style={{
+                  background:C.border,color:C.muted,border:"none",borderRadius:5,
+                  padding:"4px 12px",cursor:"pointer",fontSize:12}}>Cancelar</button>
+              </div>
+            </div>
+          ):(
+            <div style={{marginTop:6}}>
+              {note&&<div style={{fontSize:11.5,color:C.blue,background:`${C.blue}15`,
+                borderRadius:5,padding:"5px 9px",marginBottom:4}}>📝 {note}</div>}
+              <button onClick={()=>setEditing(true)} style={{background:"transparent",
+                border:`1px solid ${C.border}`,borderRadius:5,color:C.muted,
+                fontSize:11,padding:"2px 9px",cursor:"pointer",fontFamily:"inherit"}}>
+                {note?"✏️ Editar nota":"📝 Agregar nota"}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── DAY COLUMN ────────────────────────────────────────────
+function DayColumn({week,dayIndex,data,setData}){
+  const key=sk(week,dayIndex);
+  const dayData=data[key]||{};
+  const plan=getDailyPlan(week,dayIndex);
+  const sessions=plan.sessions;
+  const done=sessions.filter((_,i)=>dayData[`s${i}`]).length;
+  const allDone=sessions.length>0&&done===sessions.length;
+  const phase=getPhase(week);
+  function toggle(i){setData(prev=>{const d={...(prev[key]||{})};d[`s${i}`]=!d[`s${i}`];return{...prev,[key]:d};});}
+  function setNote(i,note){setData(prev=>{const d={...(prev[key]||{})};d[`n${i}`]=note;return{...prev,[key]:d};});}
+  return(
+    <div style={{background:C.surface,border:`1px solid ${allDone?phase.color:C.border}`,
+      borderRadius:12,padding:14,minWidth:220,flex:"1 1 220px",
+      boxShadow:allDone?`0 0 14px ${phase.color}33`:"none",transition:"all .3s"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
+        <div style={{fontWeight:800,fontSize:15,color:allDone?phase.color:C.text}}>
+          {DAY_NAMES[dayIndex]}
+        </div>
+        {sessions.length>0&&(
+          <div style={{fontSize:11,fontWeight:700,color:allDone?phase.color:C.muted,
+            background:allDone?`${phase.color}22`:C.bg,borderRadius:20,padding:"2px 9px"}}>
+            {done}/{sessions.length}{allDone?" ✓":""}
+          </div>
+        )}
+      </div>
+      {sessions.map((s,i)=>(
+        <SessionCard key={i} session={s} done={!!dayData[`s${i}`]}
+          onToggle={()=>toggle(i)} note={dayData[`n${i}`]||""} onNote={n=>setNote(i,n)}/>
+      ))}
+    </div>
+  );
+}
+
+// ── MAIN ──────────────────────────────────────────────────
+export default function App(){
+  const [week,setWeek]=useState(1);
+  const [data,setData]=useState(()=>loadData());
+  const [view,setView]=useState("week");
+
+  useEffect(()=>{ saveData(data); },[data]);
+
+  function weekProg(w){
+    let t=0,d=0;
+    for(let day=0;day<7;day++){
+      const p=getDailyPlan(w,day); t+=p.sessions.length;
+      const dd=data[sk(w,day)]||{};
+      d+=p.sessions.filter((_,i)=>dd[`s${i}`]).length;
+    }
+    return{t,d,pct:t>0?Math.round(d/t*100):0};
+  }
+  function totalProg(){
+    let t=0,d=0;
+    for(let w=1;w<=27;w++){const p=weekProg(w);t+=p.t;d+=p.d;}
+    return{t,d,pct:t>0?Math.round(d/t*100):0};
+  }
+
+  const phase=getPhase(week);
+  const wp=weekProg(week);
+  const tp=totalProg();
+  const isDescarga=DESCARGA_WEEKS.includes(week);
+
+  return(
+    <div style={{background:C.bg,minHeight:"100vh",fontFamily:"'DM Sans',system-ui,sans-serif",color:C.text}}>
+      <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+
+      {/* HEADER */}
+      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,
+        padding:"14px 20px",position:"sticky",top:0,zIndex:10}}>
+        <div style={{maxWidth:1200,margin:"0 auto",display:"flex",
+          alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:10}}>
+          <div>
+            <div style={{fontSize:10,color:C.accent,fontWeight:800,letterSpacing:2,textTransform:"uppercase"}}>
+              🏆 Ironman 70.3 Valdivia · 29 Nov 2026
+            </div>
+            <div style={{fontSize:20,fontWeight:900}}>Tracker de Entrenamiento</div>
+          </div>
+          <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+            <div style={{background:C.bg,border:`1px solid ${C.border}`,
+              borderRadius:10,padding:"8px 16px",textAlign:"center"}}>
+              <div style={{fontSize:9,color:C.muted,fontWeight:700,textTransform:"uppercase",letterSpacing:1}}>Total</div>
+              <div style={{fontSize:20,fontWeight:900,color:C.accent}}>{tp.pct}%</div>
+              <div style={{fontSize:9,color:C.muted}}>{tp.d}/{tp.t} sesiones</div>
+            </div>
+            <div style={{display:"flex",background:C.bg,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden"}}>
+              {[["week","📅 Semana"],["overview","📊 Resumen"]].map(([v,label])=>(
+                <button key={v} onClick={()=>setView(v)} style={{background:view===v?C.accent:"transparent",
+                  color:view===v?"#fff":C.muted,border:"none",padding:"7px 14px",cursor:"pointer",
+                  fontSize:12,fontWeight:700,fontFamily:"inherit"}}>{label}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style={{maxWidth:1200,margin:"0 auto",padding:"18px 14px"}}>
+
+        {/* OVERVIEW */}
+        {view==="overview"&&(
+          <div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(220px,1fr))",gap:12,marginBottom:20}}>
+              {PHASES.map(ph=>{
+                const [ws,we]=ph.weeks.split("–").map(Number);
+                let t=0,d=0;
+                for(let w=ws;w<=Math.min(we,27);w++){const p=weekProg(w);t+=p.t;d+=p.d;}
+                const pct=t>0?Math.round(d/t*100):0;
+                return(
+                  <div key={ph.id} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:12,padding:"14px 16px"}}>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+                      <div style={{fontWeight:800,fontSize:13,color:ph.color}}>FASE {ph.id} – {ph.name}</div>
+                      <div style={{fontWeight:900,fontSize:18,color:ph.color}}>{pct}%</div>
+                    </div>
+                    <div style={{fontSize:11,color:C.muted,marginBottom:8}}>Sem {ph.weeks} · {ph.period}</div>
+                    <div style={{height:6,background:C.border,borderRadius:3,overflow:"hidden"}}>
+                      <div style={{height:"100%",width:`${pct}%`,background:ph.color,borderRadius:3,transition:"width .4s"}}/>
+                    </div>
+                    <div style={{fontSize:11,color:C.muted,marginTop:6}}>{d}/{t} sesiones completadas</div>
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{fontSize:14,fontWeight:800,marginBottom:10}}>Progreso por semana</div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(90px,1fr))",gap:6}}>
+              {Array.from({length:27},(_,i)=>i+1).map(w=>{
+                const p=weekProg(w);const ph=getPhase(w);const isDes=DESCARGA_WEEKS.includes(w);
+                return(
+                  <button key={w} onClick={()=>{setWeek(w);setView("week");}} style={{
+                    background:p.pct===100?`${ph.color}33`:C.surface,
+                    border:`1px solid ${week===w?ph.color:p.pct>0?`${ph.color}55`:C.border}`,
+                    borderRadius:10,padding:"10px 6px",cursor:"pointer",textAlign:"center",fontFamily:"inherit"}}>
+                    <div style={{fontSize:10,color:C.muted,fontWeight:600}}>SEM {w}</div>
+                    <div style={{fontSize:17,fontWeight:900,color:p.pct===100?ph.color:C.text,margin:"2px 0"}}>{p.pct}%</div>
+                    {isDes&&<div style={{fontSize:9,color:C.orange}}>↓ Desc.</div>}
+                    <div style={{height:3,background:C.border,borderRadius:2,marginTop:4,overflow:"hidden"}}>
+                      <div style={{height:"100%",width:`${p.pct}%`,background:ph.color,borderRadius:2}}/>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* WEEK VIEW */}
+        {view==="week"&&(
+          <div>
+            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14,flexWrap:"wrap"}}>
+              <button onClick={()=>setWeek(w=>Math.max(1,w-1))} style={{background:C.surface,
+                border:`1px solid ${C.border}`,color:C.text,borderRadius:8,width:36,height:36,
+                cursor:"pointer",fontSize:20,fontFamily:"inherit"}}>‹</button>
+              <div style={{flex:1,minWidth:180}}>
+                <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:2}}>
+                  <span style={{background:`${phase.color}22`,color:phase.color,borderRadius:6,
+                    padding:"3px 10px",fontSize:11,fontWeight:800}}>FASE {phase.id} – {phase.name}</span>
+                  {isDescarga&&<span style={{background:`${C.orange}22`,color:C.orange,borderRadius:6,
+                    padding:"3px 10px",fontSize:11,fontWeight:800}}>⬇ DESCARGA</span>}
+                </div>
+                <div style={{fontSize:22,fontWeight:900}}>Semana {week}</div>
+                <div style={{fontSize:11,color:C.muted}}>{phase.desc}</div>
+              </div>
+              <div style={{textAlign:"right"}}>
+                <div style={{fontSize:10,color:C.muted}}>Esta semana</div>
+                <div style={{fontSize:24,fontWeight:900,color:phase.color}}>{wp.pct}%</div>
+                <div style={{fontSize:10,color:C.muted}}>{wp.d}/{wp.t} sesiones</div>
+              </div>
+              <button onClick={()=>setWeek(w=>Math.min(27,w+1))} style={{background:C.surface,
+                border:`1px solid ${C.border}`,color:C.text,borderRadius:8,width:36,height:36,
+                cursor:"pointer",fontSize:20,fontFamily:"inherit"}}>›</button>
+            </div>
+
+            <div style={{height:5,background:C.border,borderRadius:3,overflow:"hidden",marginBottom:14}}>
+              <div style={{height:"100%",width:`${wp.pct}%`,background:phase.color,borderRadius:3,transition:"width .4s"}}/>
+            </div>
+
+            <div style={{display:"flex",gap:4,marginBottom:14,overflowX:"auto",paddingBottom:4}}>
+              {Array.from({length:27},(_,i)=>i+1).map(w=>{
+                const p=weekProg(w);const ph=getPhase(w);
+                return(
+                  <button key={w} onClick={()=>setWeek(w)} style={{
+                    background:week===w?ph.color:p.pct===100?`${ph.color}33`:C.surface,
+                    border:`1px solid ${week===w?ph.color:C.border}`,
+                    color:week===w?"#fff":p.pct===100?ph.color:C.muted,
+                    borderRadius:6,padding:"4px 7px",cursor:"pointer",fontSize:11,fontWeight:700,
+                    whiteSpace:"nowrap",fontFamily:"inherit",minWidth:32,flexShrink:0}}>
+                    S{w}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{display:"flex",flexWrap:"wrap",gap:12}}>
+              {Array.from({length:7},(_,d)=>(
+                <DayColumn key={d} week={week} dayIndex={d} data={data} setData={setData}/>
+              ))}
+            </div>
+
+            <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:14}}>
+              {[["natacion","🏊 Natación"],["bici","🚴 Bicicleta"],["trote","🏃 Running"],
+                ["escalada","🧗 Escalada"],["fuerza","💪 Fuerza"],["descanso","🧘 Descanso"],
+                ["carrera","🏆 Carrera"]].map(([type,label])=>(
+                <div key={type} style={{display:"flex",alignItems:"center",gap:5,fontSize:11,color:C.muted}}>
+                  <div style={{width:10,height:10,borderRadius:3,background:TYPE_COLORS[type]}}/>
+                  <span>{label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
